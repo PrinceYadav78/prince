@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tax Structure Comparison (Individual vs. Pvt Ltd)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans min-h-screen p-6">
+
+    <div class="max-w-7xl mx-auto bg-white p-8 rounded-xl shadow-md border border-gray-100">
+        <h1 class="text-2xl font-bold text-gray-900 mb-2">Tax Structure Comparison Dashboard</h1>
+        <p class="text-sm text-gray-500 mb-6">Adjust the yellow highlighted metrics below. Note: The car sell value applies exclusively to the Pvt Ltd Company route.</p>
+        
+        <!-- INPUT SECTION (Your Yellow Highlights) -->
+        <div class="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-8 gap-4 mb-8 bg-amber-50/50 p-6 rounded-lg border border-amber-200">
+            <div class="col-span-1 md:col-span-4 lg:col-span-8 border-b border-amber-200 pb-2 mb-2">
+                <h2 class="text-sm font-semibold text-amber-800 uppercase tracking-wider">Adjustable Global Metrics</h2>
+            </div>
+            
+            <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Initial Balance (₹)</label>
+                <input type="number" id="inputInitialBalance" value="10000000" class="w-full p-2 border border-amber-300 bg-amber-100 rounded focus:outline-none focus:ring-2 focus:ring-amber-400 font-medium">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Annual Profit (₹)</label>
+                <input type="number" id="inputProfit" value="1500000" class="w-full p-2 border border-amber-300 bg-amber-100 rounded focus:outline-none focus:ring-2 focus:ring-amber-400 font-medium">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Annual Expenses (₹)</label>
+                <input type="number" id="inputExpenses" value="20000" class="w-full p-2 border border-amber-300 bg-amber-100 rounded focus:outline-none focus:ring-2 focus:ring-amber-400 font-medium">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Director Salary (₹)</label>
+                <input type="number" id="inputDirectorSalary" value="1100000" class="w-full p-2 border border-amber-300 bg-amber-100 rounded focus:outline-none focus:ring-2 focus:ring-amber-400 font-medium">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Car Value (₹)</label>
+                <input type="number" id="inputCarValue" value="1000000" class="w-full p-2 border border-amber-300 bg-amber-100 rounded focus:outline-none focus:ring-2 focus:ring-amber-400 font-medium">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Loan Rate (%)</label>
+                <input type="number" step="0.1" id="inputLoanRate" value="9" class="w-full p-2 border border-amber-300 bg-amber-100 rounded focus:outline-none focus:ring-2 focus:ring-amber-400 font-medium">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Tenure (Years)</label>
+                <input type="number" id="inputLoanTenure" value="4" class="w-full p-2 border border-amber-300 bg-amber-100 rounded focus:outline-none focus:ring-2 focus:ring-amber-400 font-medium">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Car Sell Value (₹)</label>
+                <input type="number" id="inputCarSellValue" value="400000" class="w-full p-2 border border-amber-300 bg-amber-100 rounded focus:outline-none focus:ring-2 focus:ring-amber-400 font-medium">
+            </div>
+        </div>
+
+        <!-- LIVE COMPARISON TABLES -->
+        <div id="comparisonContainer" class="space-y-8"></div>
+
+        <!-- SUMMARY INSIGHT REPORT CONTAINER -->
+        <div id="summaryReportContainer" class="mt-8"></div>
+    </div>
+
+    <script>
+        const inputs = [
+            'inputInitialBalance', 'inputProfit', 'inputExpenses', 
+            'inputDirectorSalary', 'inputCarValue', 'inputLoanRate', 'inputLoanTenure', 'inputCarSellValue'
+        ];
+
+        const DOWN_PAYMENT = 35000;
+        const INDIVIDUAL_TAX_RATE = 296000; 
+        const PVT_LTD_TAX_RATE = 0.25;      
+
+        function formatINR(amount) {
+            let isNegative = amount < 0;
+            let absAmount = Math.abs(Math.round(amount)).toString();
+            let lastThree = absAmount.substring(absAmount.length - 3);
+            let otherBits = absAmount.substring(0, absAmount.length - 3);
+            if (otherBits != '') lastThree = ',' + lastThree;
+            let res = otherBits.replace(/\B(?=(\d{2})+(?!\d))/g, ",") + lastThree;
+            return (isNegative ? "-₹" : "₹") + res;
+        }
+
+        function calculateAnnualEMI(principal, rate, years) {
+            if (years <= 0 || principal <= 0) return 0;
+            let monthlyRate = (rate / 100) / 12;
+            let totalMonths = years * 12;
+            let emi = (principal * monthlyRate * Math.pow(1 + monthlyRate, totalMonths)) / (Math.pow(1 + monthlyRate, totalMonths) - 1);
+            return emi * 12; 
+        }
+
+        function computeTaxModel() {
+            const initBal = parseFloat(document.getElementById('inputInitialBalance').value) || 0;
+            const profit = parseFloat(document.getElementById('inputProfit').value) || 0;
+            const expenses = parseFloat(document.getElementById('inputExpenses').value) || 0;
+            const dirSalary = parseFloat(document.getElementById('inputDirectorSalary').value) || 0;
+            const carValue = parseFloat(document.getElementById('inputCarValue').value) || 0;
+            const loanRate = parseFloat(document.getElementById('inputLoanRate').value) || 0;
+            const loanTenure = parseInt(document.getElementById('inputLoanTenure').value) || 0;
+            const carSellValue = parseFloat(document.getElementById('inputCarSellValue').value) || 0;
+
+            const loanAmount = carValue - DOWN_PAYMENT;
+            const annualLoanPayment = calculateAnnualEMI(loanAmount, loanRate, loanTenure);
+
+            let currentIndivBank = initBal;
+            let currentCorpBank = initBal;
+            let accumulatedLoss = 0;
+
+            let htmlOutput = '';
+
+            for (let year = 1; year <= 4; year++) {
+                let indivStart = currentIndivBank;
+                currentIndivBank = indivStart + profit - expenses - INDIVIDUAL_TAX_RATE;
+
+                let corpStart = currentCorpBank;
+                let carDepreciation = carValue * 0.40 * Math.pow(0.60, year - 1); 
+                let currentYearLoanOutflow = (year <= loanTenure) ? annualLoanPayment : 0;
+
+                let corpTaxableProfit = profit - expenses - dirSalary - carDepreciation - currentYearLoanOutflow;
+                let lastYearLossCarry = accumulatedLoss;
+                let netTaxableBasis = corpTaxableProfit + lastYearLossCarry;
+                let corpNetTax = 0;
+                
+                if (netTaxableBasis < 0) {
+                    accumulatedLoss = netTaxableBasis;
+                    corpNetTax = 0;
+                } else {
+                    corpNetTax = netTaxableBasis * PVT_LTD_TAX_RATE;
+                    accumulatedLoss = 0;
+                }
+
+                currentCorpBank = corpStart + profit - expenses - currentYearLoanOutflow - corpNetTax;
+
+                htmlOutput += `
+                <div class="border border-gray-200 rounded-xl overflow-hidden bg-white shadow-sm">
+                    <div class="bg-gray-800 text-white px-6 py-3 font-bold text-lg">
+                        Timeline Cycle: Year ${year}
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-gray-200">
+                        <!-- Individual -->
+                        <div class="p-6 bg-gray-50/30">
+                            <h3 class="text-base font-bold text-indigo-900 border-b pb-2 mb-4">Individual Route</h3>
+                            <div class="space-y-2 text-sm">
+                                <div class="flex justify-between"><span class="text-gray-500">Opening Balance:</span><span>${formatINR(indivStart)}</span></div>
+                                <div class="flex justify-between text-emerald-600"><span>Gross Profit:</span><span>+${formatINR(profit)}</span></div>
+                                <div class="flex justify-between text-rose-600"><span>Expenses:</span><span>-${formatINR(expenses)}</span></div>
+                                <div class="flex justify-between text-rose-600 border-b pb-2"><span>Slab Tax Assessed:</span><span>-${formatINR(INDIVIDUAL_TAX_RATE)}</span></div>
+                                <div class="flex justify-between font-bold text-base pt-2 text-gray-900 bg-indigo-50/50 p-2 rounded mt-2">
+                                    <span>Closing Balance:</span><span>${formatINR(currentIndivBank)}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Pvt Ltd -->
+                        <div class="p-6">
+                            <h3 class="text-base font-bold text-cyan-900 border-b pb-2 mb-4">Pvt Ltd Company Route</h3>
+                            <div class="space-y-2 text-sm">
+                                <div class="flex justify-between"><span class="text-gray-500">Opening Balance:</span><span>${formatINR(corpStart)}</span></div>
+                                <div class="flex justify-between text-emerald-600"><span>Gross Profit:</span><span>+${formatINR(profit)}</span></div>
+                                <div class="flex justify-between text-rose-600"><span>Expenses:</span><span>-${formatINR(expenses)}</span></div>
+                                <div class="flex justify-between text-gray-400 italic"><span>Director Salary (Tax Calc only):</span><span>-${formatINR(dirSalary)}</span></div>
+                                <div class="flex justify-between text-gray-400 italic"><span>Asset Depreciation (Tax Calc only):</span><span>-${formatINR(carDepreciation)}</span></div>
+                                <div class="flex justify-between text-rose-600"><span>Loan EMI Paid:</span><span>-${formatINR(currentYearLoanOutflow)}</span></div>
+                                <div class="flex justify-between text-orange-600"><span>Prior Year Deficit Carryover:</span><span>${formatINR(lastYearLossCarry)}</span></div>
+                                <div class="flex justify-between font-mono text-xs bg-gray-100 p-1.5 rounded"><span>Accumulated Book Loss:</span><span>${formatINR(accumulatedLoss)}</span></div>
+                                <div class="flex justify-between text-rose-600 border-b pb-2"><span>Corporate Tax Assessed:</span><span>-${formatINR(corpNetTax)}</span></div>
+                                <div class="flex justify-between font-bold text-base pt-2 text-gray-900 bg-cyan-50/50 p-2 rounded mt-2">
+                                    <span>Closing Balance:</span><span>${formatINR(currentCorpBank)}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            }
+
+            document.getElementById('comparisonContainer').innerHTML = htmlOutput;
+
+            // INDIVIDUAL DOES NOT SELL CAR (Stays exactly at Year 4 Cash balance)
+            const finalIndivTotal = currentIndivBank;
+            
+            // PVT LTD SELLS THE CAR
+            let carSaleTaxBasis = carSellValue + accumulatedLoss;
+            let taxOnCarSale = carSaleTaxBasis > 0 ? carSaleTaxBasis * PVT_LTD_TAX_RATE : 0;
+            const finalCorpTotal = currentCorpBank + carSellValue - taxOnCarSale;
+
+            const marginDifference = Math.abs(finalCorpTotal - finalIndivTotal);
+            const pvtLtdOutperformed = finalCorpTotal > finalIndivTotal;
+
+            document.getElementById('summaryReportContainer').innerHTML = `
+            <div class="bg-slate-900 text-white rounded-xl p-6 shadow-lg border border-slate-800">
+                <h2 class="text-xl font-bold mb-4 border-b border-slate-700 pb-2 text-amber-400">🏁 Year 4 Final Liquidation Summary</h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                    <div class="bg-slate-800/60 p-4 rounded-lg border border-slate-700">
+                        <h3 class="text-sm font-semibold text-indigo-300 uppercase tracking-wider mb-2">Individual Final Position</h3>
+                        <div class="space-y-1.5 text-sm">
+                            <div class="flex justify-between"><span class="text-slate-400">Year 4 Bank Cash:</span><span>${formatINR(currentIndivBank)}</span></div>
+                            <div class="flex justify-between text-slate-400"><span>Car Resale:</span><span class="italic text-slate-500">No Car Sale</span></div>
+                            <div class="flex justify-between border-t border-slate-700 pt-2 font-bold text-base mt-2 text-white">
+                                <span>Total Position:</span><span>${formatINR(finalIndivTotal)}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-800/60 p-4 rounded-lg border border-slate-700">
+                        <h3 class="text-sm font-semibold text-cyan-300 uppercase tracking-wider mb-2">Pvt Ltd Final Position</h3>
+                        <div class="space-y-1.5 text-sm">
+                            <div class="flex justify-between"><span class="text-slate-400">Year 4 Bank Cash:</span><span>${formatINR(currentCorpBank)}</span></div>
+                            <div class="flex justify-between text-emerald-400"><span>Add: Car Resale Inflow:</span><span>+${formatINR(carSellValue)}</span></div>
+                            <div class="flex justify-between text-rose-400 font-mono text-xs"><span>Corporate Capital Gain Tax:</span><span>-${formatINR(taxOnCarSale)} <span class="text-slate-400 italic">(${accumulatedLoss < 0 ? 'Fully Shielded' : 'Assessed'})</span></span></div>
+                            <div class="flex justify-between border-t border-slate-700 pt-2 font-bold text-base mt-2 text-white">
+                                <span>Total Liquid Position:</span><span>${formatINR(finalCorpTotal)}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-lg ${pvtLtdOutperformed ? 'bg-cyan-950 border border-cyan-800 text-cyan-100' : 'bg-indigo-950 border border-indigo-800 text-indigo-100'}">
+                    <span class="font-bold text-lg">Performance Verdict:</span> 
+                    The <span class="underline font-bold text-amber-300">${pvtLtdOutperformed ? 'Private Limited Company Route' : 'Individual Route'}</span> outperformed the alternative route by 
+                    <span class="font-black text-amber-300 text-xl">${formatINR(marginDifference)}</span>!
+                    <p class="text-xs text-slate-400 mt-2">
+                        ${pvtLtdOutperformed 
+                          ? 'Why? Even without considering an individual car sale, the Private Limited Company leaves you with a significantly stronger overall cash footprint due to corporate tax savings and immediate un-taxed liquid asset recovery.' 
+                          : 'Why? The individual setup retains an edge based on these constraints.'}
+                    </p>
+                </div>
+            </div>`;
+        }
+
+        inputs.forEach(id => {
+            document.getElementById(id).addEventListener('input', computeTaxModel);
+        });
+
+        computeTaxModel();
+    </script>
+</body>
+</html>
